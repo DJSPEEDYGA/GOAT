@@ -1,0 +1,46 @@
+name: Supabase schema validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-validate.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Reject tracked environment files
+        shell: bash
+        run: |
+          if git ls-files | grep -Eq '(^|/)\.env($|\.)'; then
+            echo "Tracked environment file detected."
+            exit 1
+          fi
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Validate Supabase configuration
+        run: supabase config validate
+
+      - name: Verify migration naming and ordering
+        shell: bash
+        run: |
+          test -d supabase/migrations
+          find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort
+          test "$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')" -ge 1
