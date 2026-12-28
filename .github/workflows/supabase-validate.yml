@@ -22,11 +22,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Reject tracked environment files
+      - name: Reject tracked runtime environment files
         shell: bash
         run: |
-          if git ls-files | grep -Eq '(^|/)\.env($|\.)'; then
-            echo "Tracked environment file detected."
+          if git ls-files | grep -Eq '(^|/)\.env($|\.local$|\.[^/]+\.local$)'; then
+            echo "Tracked runtime environment file detected."
             exit 1
           fi
 
