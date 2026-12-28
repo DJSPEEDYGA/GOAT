@@ -152,56 +152,9 @@
       return data?.user || null;
     },
 
-    // ========== SETUP SQL (run once in Supabase SQL editor) ==========
-    setupSQL: `
--- Run this once in Supabase SQL Editor (https://supabase.com/dashboard/project/xmvlnonsxmrpvlssjstl/sql)
-CREATE TABLE IF NOT EXISTS fans (
-  id BIGSERIAL PRIMARY KEY,
-  email TEXT UNIQUE NOT NULL,
-  name TEXT,
-  phone TEXT,
-  artist TEXT DEFAULT 'goat-force',
-  source TEXT,
-  consent BOOLEAN DEFAULT true,
-  tags TEXT[],
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS agent_messages (
-  id BIGSERIAL PRIMARY KEY,
-  agent_id TEXT NOT NULL,
-  user_id UUID REFERENCES auth.users(id),
-  role TEXT NOT NULL, -- 'user' | 'assistant'
-  content TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS smart_links (
-  id BIGSERIAL PRIMARY KEY,
-  slug TEXT UNIQUE NOT NULL,
-  title TEXT,
-  artist TEXT,
-  spotify_url TEXT,
-  apple_url TEXT,
-  youtube_url TEXT,
-  tiktok_url TEXT,
-  clicks INT DEFAULT 0,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Row Level Security: public can INSERT fans (with consent), read their own
-ALTER TABLE fans ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Anyone can opt-in" ON fans FOR INSERT TO anon WITH CHECK (consent = true);
-CREATE POLICY "Owner reads all" ON fans FOR SELECT TO authenticated USING (true);
-
-ALTER TABLE agent_messages ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users see own conversations" ON agent_messages FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-
-ALTER TABLE smart_links ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Public can read links" ON smart_links FOR SELECT TO anon USING (true);
-CREATE POLICY "Owner manages links" ON smart_links FOR ALL TO authenticated USING (true);
-    `.trim()
+    // Database setup is version controlled under supabase/migrations/.
+    setupSQL: null,
+    setupInstructions: 'Use the reviewed Supabase migrations. Never run browser-embedded setup SQL.'
   };
 
   window.goatDB = goatDB;
