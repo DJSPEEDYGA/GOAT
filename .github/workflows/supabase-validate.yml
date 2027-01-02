@@ -2,15 +2,8 @@ name: Supabase schema validation
 
 on:
   pull_request:
-    paths:
-      - "supabase/**"
-      - ".github/workflows/supabase-validate.yml"
   push:
-    branches:
-      - main
-    paths:
-      - "supabase/**"
-      - ".github/workflows/supabase-validate.yml"
+    branches: [main]
 
 permissions:
   contents: read
@@ -21,26 +14,47 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Reject tracked runtime environment files
-        shell: bash
+      - name: Reject tracked runtime environment files on every PR
+        shell: python
         run: |
-          if git ls-files | grep -Eq '(^|/)\.env($|\.local$|\.[^/]+\.local$)'; then
-            echo "Tracked runtime environment file detected."
-            exit 1
-          fi
+          import pathlib, subprocess
+          paths = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          for path in paths:
+              name = pathlib.PurePosixPath(path.decode(errors='replace')).name.lower()
+              if name == '.env' or (name.startswith('.env.') and not name.endswith(('.example', '.sample', '.template'))):
+                  raise SystemExit('Tracked runtime environment file detected.')
+
+      - name: Check migration filenames and unique timestamps
+        shell: python
+        run: |
+          from datetime import datetime
+          from pathlib import Path
+          import re
+          versions = set()
+          for path in sorted(Path('supabase/migrations').iterdir()):
+              if path.suffix.lower() != '.sql':
+                  continue
+              match = re.fullmatch(r'([0-9]{14})_[a-z0-9][a-z0-9_]*\.sql', path.name)
+              if not match or not path.is_file() or not path.read_text().strip():
+                  raise SystemExit('Invalid migration name or empty SQL file')
+              version = match.group(1)
+              datetime.strptime(version, '%Y%m%d%H%M%S')
+              if version in versions:
+                  raise SystemExit('Duplicate migration timestamp ' + version)
+              versions.add(version)
+          if not versions:
+              raise SystemExit('No migrations found')
+
+      - name: Test guest signup
+        run: node --test tests/supabase-fan-signup.test.cjs
 
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Validate Supabase configuration
         run: supabase config validate
-
-      - name: Verify migration naming and ordering
-        shell: bash
-        run: |
-          test -d supabase/migrations
-          find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort
-          test "$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')" -ge 1

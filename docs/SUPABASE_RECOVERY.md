@@ -2,7 +2,7 @@
 
 Project reference: `xmvlnonsxmrpvlssjstl`
 
-This directory is the authoritative database schema history. Do not create production tables or policies from browser-embedded SQL or loose setup scripts.
+The [migration directory](../supabase/migrations/) contains the authoritative database schema history. Do not create production tables or policies from browser-embedded SQL or loose setup scripts.
 
 ## Current baseline
 
@@ -13,6 +13,10 @@ This directory is the authoritative database schema history. Do not create produ
 - User data scoped to the signed-in user
 - Owner and administrator access controlled by the Auth `app_metadata.role` claim
 - Service processes must use the server-only service role and must never expose that role in browser code
+
+## Fan signup
+
+Pass `consent: true` only after the fan opts in. The third migration changes the default to false for new inserts. The existing row security check rejects false, null and omitted consent for public signups. No existing rows are modified. The client requests an empty success response because guests cannot read fan contact details.
 
 ## Required owner setup
 

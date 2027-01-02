@@ -3,7 +3,7 @@
  * Project: xmvlnonsxmrpvlssjstl.supabase.co
  * 
  * Loads via CDN (no build step needed). Exposes window.goatDB with helpers:
- *   - goatDB.saveFan({email,name,artist,source})
+ *   - goatDB.saveFan({email,name,artist,source,consent})
  *   - goatDB.listFans()
  *   - goatDB.saveAgentConversation(agentId, messages)
  *   - goatDB.loadAgentHistory(agentId)
@@ -51,6 +51,7 @@
       const txt = await r.text();
       throw new Error(`Supabase ${r.status}: ${txt.slice(0,200)}`);
     }
+    if (options.headers?.Prefer === 'return=minimal') return null;
     return r.json();
   }
 
@@ -65,13 +66,16 @@
     },
 
     // ========== FANS ==========
-    async saveFan({email, name='', artist='goat-force', source='web', consent=true, phone=''}){
+    async saveFan({email, name='', artist='goat-force', source='web', consent=false, phone=''}){
+      if (consent !== true) return { ok: false, error: 'Explicit fan consent is required.' };
       try {
-        const data = await rest('fans', {
+        // Public signups can insert but cannot read fan contact details.
+        await rest('fans', {
           method: 'POST',
+          headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({ email, name, artist, source, consent, phone, created_at: new Date().toISOString() })
         });
-        return { ok: true, fan: data[0] };
+        return { ok: true };
       } catch (e) {
         return { ok: false, error: e.message };
       }
@@ -150,11 +154,7 @@
       if (!c) return null;
       const { data } = await c.auth.getUser();
       return data?.user || null;
-    },
-
-    // Database setup is version controlled under supabase/migrations/.
-    setupSQL: null,
-    setupInstructions: 'Use the reviewed Supabase migrations. Never run browser-embedded setup SQL.'
+    }
   };
 
   window.goatDB = goatDB;
