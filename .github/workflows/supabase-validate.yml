@@ -13,15 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
-          persist-credentials: false
+          sparse-checkout: |
+            supabase
+            tests
+            web-app/lib
 
       - name: Reject tracked runtime environment files on every PR
         shell: python
         run: |
           import pathlib, subprocess
-          paths = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          paths = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', '-z', 'HEAD']).split(b'\0')
           for path in paths:
               name = pathlib.PurePosixPath(path.decode(errors='replace')).name.lower()
               if name == '.env' or (name.startswith('.env.') and not name.endswith(('.example', '.sample', '.template'))):
