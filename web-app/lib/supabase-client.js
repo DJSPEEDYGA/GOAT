@@ -3,7 +3,7 @@
  * Project: xmvlnonsxmrpvlssjstl.supabase.co
  * 
  * Loads via CDN (no build step needed). Exposes window.goatDB with helpers:
- *   - goatDB.saveFan({email,name,artist,source})
+ *   - goatDB.saveFan({email,name,artist,source,consent})
  *   - goatDB.listFans()
  *   - goatDB.saveAgentConversation(agentId, messages)
  *   - goatDB.loadAgentHistory(agentId)
@@ -51,6 +51,7 @@
       const txt = await r.text();
       throw new Error(`Supabase ${r.status}: ${txt.slice(0,200)}`);
     }
+    if (options.headers?.Prefer === 'return=minimal') return null;
     return r.json();
   }
 
@@ -65,13 +66,16 @@
     },
 
     // ========== FANS ==========
-    async saveFan({email, name='', artist='goat-force', source='web', consent=true, phone=''}){
+    async saveFan({email, name='', artist='goat-force', source='web', consent=false, phone=''}){
+      if (consent !== true) return { ok: false, error: 'Explicit fan consent is required.' };
       try {
-        const data = await rest('fans', {
+        // Public signups can insert but cannot read fan contact details.
+        await rest('fans', {
           method: 'POST',
+          headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({ email, name, artist, source, consent, phone, created_at: new Date().toISOString() })
         });
-        return { ok: true, fan: data[0] };
+        return { ok: true };
       } catch (e) {
         return { ok: false, error: e.message };
       }
@@ -150,58 +154,7 @@
       if (!c) return null;
       const { data } = await c.auth.getUser();
       return data?.user || null;
-    },
-
-    // ========== SETUP SQL (run once in Supabase SQL editor) ==========
-    setupSQL: `
--- Run this once in Supabase SQL Editor (https://supabase.com/dashboard/project/xmvlnonsxmrpvlssjstl/sql)
-CREATE TABLE IF NOT EXISTS fans (
-  id BIGSERIAL PRIMARY KEY,
-  email TEXT UNIQUE NOT NULL,
-  name TEXT,
-  phone TEXT,
-  artist TEXT DEFAULT 'goat-force',
-  source TEXT,
-  consent BOOLEAN DEFAULT true,
-  tags TEXT[],
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS agent_messages (
-  id BIGSERIAL PRIMARY KEY,
-  agent_id TEXT NOT NULL,
-  user_id UUID REFERENCES auth.users(id),
-  role TEXT NOT NULL, -- 'user' | 'assistant'
-  content TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS smart_links (
-  id BIGSERIAL PRIMARY KEY,
-  slug TEXT UNIQUE NOT NULL,
-  title TEXT,
-  artist TEXT,
-  spotify_url TEXT,
-  apple_url TEXT,
-  youtube_url TEXT,
-  tiktok_url TEXT,
-  clicks INT DEFAULT 0,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Row Level Security: public can INSERT fans (with consent), read their own
-ALTER TABLE fans ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Anyone can opt-in" ON fans FOR INSERT TO anon WITH CHECK (consent = true);
-CREATE POLICY "Owner reads all" ON fans FOR SELECT TO authenticated USING (true);
-
-ALTER TABLE agent_messages ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users see own conversations" ON agent_messages FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-
-ALTER TABLE smart_links ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Public can read links" ON smart_links FOR SELECT TO anon USING (true);
-CREATE POLICY "Owner manages links" ON smart_links FOR ALL TO authenticated USING (true);
-    `.trim()
+    }
   };
 
   window.goatDB = goatDB;

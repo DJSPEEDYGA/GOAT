@@ -157,11 +157,10 @@ body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkM
 
   <!-- SUPABASE -->
   <div class="key-card">
-    <h3>🔌 Supabase <span class="tag">FREE</span> <span class="connected">✅ Pre-wired</span></h3>
-    <p>Your project <code>xmvlnonsxmrpvlssjstl</code> is already wired up in <code>web-app/lib/supabase-client.js</code>. Run the setup SQL once:</p>
-    <button onclick="showSupabaseSQL()">📋 Copy Supabase Setup SQL</button>
-    <a href="https://supabase.com/dashboard/project/xmvlnonsxmrpvlssjstl/sql" target="_blank" class="link">→ Open your Supabase SQL editor</a>
-    <div class="status" id="supabaseResult"></div>
+    <h3>🔌 Supabase</h3>
+    <p>GOAT-Force uses versioned database migrations. Merging approved migrations into <code>main</code> triggers production deployment.</p>
+    <a class="link" href="https://supabase.com/dashboard/project/xmvlnonsxmrpvlssjstl/database/migrations" target="_blank" rel="noopener noreferrer">View migration history ↗</a>
+    <a class="link" href="https://github.com/DJSPEEDYGA/GOAT/blob/main/docs/SUPABASE_RECOVERY.md" target="_blank" rel="noopener noreferrer">Read the recovery guide ↗</a>
   </div>
 
   <!-- DANGER ZONE -->
@@ -283,22 +282,6 @@ async function testKey(svc){
     }
   } catch (e) {
     status.className='status err'; status.textContent='❌ '+e.message;
-  }
-}
-
-async function showSupabaseSQL(){
-  try {
-    const r = await fetch('lib/supabase-client.js');
-    const js = await r.text();
-    const match = js.match(/setupSQL:\s*`([\s\S]+?)`/);
-    if (match) {
-      await navigator.clipboard.writeText(match[1].trim());
-      const s = document.getElementById('supabaseResult');
-      s.className='status ok';
-      s.textContent='✅ SQL copied to clipboard. Paste it into your Supabase SQL editor and run.';
-    }
-  } catch (e) {
-    alert('Could not load SQL. Open web-app/lib/supabase-client.js and copy the setupSQL manually.');
   }
 }
 
